@@ -26,7 +26,7 @@ next run onward, and does not retranslate existing books.
   - `PostToolUse` — `fb-staleness-check` reports which feature's fence the just-edited file belongs to, so keeping Feature Books current after an edit doesn't rely on the model remembering to check
   - `Stop` (Antigravity, Claude Code, and Codex) — `fb-autobook` continues the turn if changed code isn't reflected in its owning Feature Book (stale Change Log or a new, unclaimed feature); loop-guarded, disable with `FB_AUTOBOOK=0`
 - **Scripts**: `graph-lint`, `diff-impact`, `fence-check`, `fb-init`, `fb-fix`, `fb-new`,
-  `fb-learn-pr`, `fb-claim`, `fb-api-spec`, `fb-autobook`, `fb-version-check`, `fb-staleness-check`,
+  `fb-learn-pr`, `fb-claim`, `fb-api-spec`, `fb-adr`, `fb-autobook`, `fb-version-check`, `fb-staleness-check`,
   `fb-tasks-list`, `fb-tasks-lint` (Node ≥ 16, no dependencies)
 
 ## Install
@@ -320,6 +320,25 @@ unambiguous candidates to be applied. Optional policy lives in `.feature-books/.
 `.feature-books/.pr-learning.json` records processed PR comment IDs, source URLs, timestamps, and
 changed book IDs so `--latest`/`--auto` are idempotent across repeated runs. The checkpoint advances
 only after the user accepts or rejects a proposal, or after an explicitly applied run succeeds.
+
+## Decisions (ADR)
+
+Feature books record what the code does; Architecture Decision Records in `.feature-books/adr/`
+record why: the problem, the options weighed, the decision and its consequences.
+
+```
+/fb-adr "Product tables use TableCustom"                         # adr-0002-product-tables-use-tablecustom
+/fb-adr "Score history uses daily ticks" --supersedes adr-0002-...  # old one becomes superseded
+```
+
+- `fb-adr.mjs` numbers ADRs (`adr-NNNN-<slug>`), refuses to overwrite one, and on `--supersedes`
+  marks the old ADR `status: superseded` with `superseded_by`; the AI drafts the prose in the vault
+  language from the conversation and never invents options or reasons.
+- An ADR lists the books it governs in `impacts`; each of those books lists the ADR in `depends_on`,
+  so `graph-lint` (which also checks ADR status) keeps the relation two-sided.
+- The skill tells the AI to **offer** an ADR in one line once a design decision settles (an option
+  picked among alternatives, a rule confirmed with a reason, a trade-off accepted) and to write it only
+  after you agree.
 
 ## Tasks (issue cards)
 

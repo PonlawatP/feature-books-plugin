@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Graph health check: are relations bidirectional, do links point to real ids, does id match filename?
-import { FEATURE_STATUSES, loadNotes, findVaultDir } from "./_lib.mjs";
+import { ADR_STATUSES, FEATURE_STATUSES, loadNotes, findVaultDir } from "./_lib.mjs";
 import path from "node:path";
 
 const vault = findVaultDir();
@@ -16,6 +16,9 @@ for (const n of notes) {
   const base = path.basename(n.file, ".md");
   if (n.id !== base) errors.push(`${n.file}: id "${n.id}" does not match filename "${base}"`);
 
+  if (n.type === "adr" && !ADR_STATUSES.includes(n.status)) {
+    errors.push(`${n.file}: adr status "${n.status}" is not one of ${ADR_STATUSES.join("|")}`);
+  }
   if (n.type === "feature" && !FEATURE_STATUSES.includes(n.status)) {
     errors.push(`${n.file}: feature status "${n.status}" is not one of ${FEATURE_STATUSES.join("|")}`);
   }

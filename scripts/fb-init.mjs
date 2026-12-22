@@ -42,6 +42,18 @@ LIST
 FROM "specs"
 \`\`\`
 
+## Decisions (ADR)
+
+Architecture Decision Records live under \`adr/\`: why the code is the way it is (context, options,
+decision, consequences). Record one with \`/fb-adr <title>\`; a replaced ADR is marked \`superseded\`.
+
+\`\`\`dataview
+TABLE status, date, impacts
+FROM "adr"
+WHERE type = "adr"
+SORT file.name ASC
+\`\`\`
+
 ## Tasks
 
 Issue/task cards live under \`tasks/\`: \`issues/\` (new) → \`decisions/\` (triaged), then manually
@@ -93,6 +105,8 @@ console.log(`Bootstrapping Feature Books at: ${target}\n`);
 hostInWorkspace();
 for (const d of ["features", "states", "shared", "apis"]) ensureDir(path.join(vault, d));
 console.log("✓ created folders features/ states/ shared/ apis/");
+ensureDir(path.join(vault, "adr"));
+console.log("✓ created folder adr/ (decision records, written with /fb-adr)");
 ensureDir(path.join(vault, "specs"));
 console.log("✓ created folder specs/ (plain-language product specs — no frontmatter schema, not a graph node)");
 const taskFolders = ["issues", "decisions", "backlog", "hold", "action", "done", "cancelled"];

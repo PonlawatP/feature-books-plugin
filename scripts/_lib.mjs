@@ -79,6 +79,7 @@ export const DEFAULT_GRAPH_JSON = {
     { query: "path:states",   color: { a: 1, rgb: 4176208 } },  // green
     { query: "path:shared",   color: { a: 1, rgb: 10711543 } }, // purple
     { query: "path:apis",     color: { a: 1, rgb: 14391812 } }, // amber
+    { query: "path:adr",      color: { a: 1, rgb: 13789470 } }, // brown  — decision records
     { query: "path:tasks/issues",    color: { a: 1, rgb: 15158332 } }, // red    — new, untriaged
     { query: "path:tasks/decisions", color: { a: 1, rgb: 15965202 } }, // orange — triaged, awaiting confirmation
     { query: "path:tasks/backlog",   color: { a: 1, rgb: 10181046 } }, // slate   — accepted, planned later
@@ -236,6 +237,8 @@ export const TASK_EFFORTS = ["S", "M", "L", "XL"];
 // task card is done. A stable feature may still have optional enhancements in the backlog and
 // can return to active in a later sprint.
 export const FEATURE_STATUSES = ["draft", "active", "stable", "paused", "deprecated"];
+// Architecture Decision Records (adr/). A superseded ADR points at its successor via superseded_by.
+export const ADR_STATUSES = ["proposed", "accepted", "superseded", "deprecated"];
 // Which status a card is expected to carry given which tasks/ subfolder it physically lives in —
 // used by fb-tasks-lint.mjs to catch drift after a manual drag that forgot to update frontmatter.
 export const TASK_FOLDER_STATUS = {

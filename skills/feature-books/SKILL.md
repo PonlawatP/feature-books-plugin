@@ -92,8 +92,8 @@ straight to reporting success while the note is still stale.
 > ask the user only when a new capability's boundary or ownership cannot be inferred safely.
 
 ## Schema reference (frontmatter)
-- `id` (kebab-case, prefix: feat- / state- / shared- / api-) matches the filename
-- `type`: feature | state | shared | api
+- `id` (kebab-case, prefix: feat- / state- / shared- / api- / adr-NNNN-) matches the filename
+- `type`: feature | state | shared | api | adr (decision records, see "Decisions (ADR)" below)
 - Feature `status`: `draft | active | stable | paused | deprecated`. It describes the current
   implementation lifecycle, not whether every related task is done. Set `active` while the user's
   requested implementation scope remains unfinished and `stable` when that scope completes; a
@@ -223,6 +223,27 @@ through lifecycle folders:
 `fb-tasks-lint.mjs` (deterministic, no AI) checks that a card's `status` field matches which of
 these folders it's physically in, validates hold/cancellation metadata, and flags drift after a manual drag.
 
+## Decisions (ADR) — `adr/`
+
+Feature books say what the code does; an ADR (`adr/adr-NNNN-<slug>.md`, `type: adr`) keeps why: the
+problem, the options weighed, the choice and its reason, and the consequences. Status is
+`proposed | accepted | superseded | deprecated`. `impacts` lists the books the decision governs, and
+each of those books lists the ADR in `depends_on`. A replaced ADR becomes `superseded` with
+`superseded_by: "[[adr-...]]"`, and the new one carries `supersedes`. Write ADRs only through
+`/fb-adr` (`fb-adr.mjs` numbers them and flips the superseded one); never renumber or delete an ADR.
+
+**Propose an ADR when a design decision settles** - do not wait to be asked:
+- an option was picked among real alternatives (for example after weighing approaches, or a
+  "should we X or Y" discussion),
+- the user states or confirms a rule with a reason that the code alone does not explain,
+- a trade-off was accepted knowingly (a limit, a ceiling, a deliberate shortcut),
+- a decision reverses or narrows an existing ADR (propose superseding it; check `adr/` first).
+
+Before ending that turn, offer it in one line (for example "Record this as an ADR? <title>"). Write
+it only after the user agrees, then follow `/fb-adr`. Do not propose one for routine fixes, naming,
+or choices with no alternative considered, and do not repeat the offer after the user declines.
+When editing code inside a book's fence, read the ADRs in its `depends_on` too: they are constraints.
+
 ## Available workflows
 
 Interpret requests such as "initialize Feature Books", "run fb-impact", or "create a task
@@ -251,11 +272,13 @@ neither is required:
 - `/fb-api-spec` — keep Yaak requests in sync with new/changed APIs (architecture profile: primary vs raw entrypoints)
 - `/fb-product-map <focus>` — survey every module in parallel and write a product module map + diagrams
   (via the `diagram-design` skill when installed) + click-through prototypes of options for one focus area
+- `/fb-adr <english title> [--supersedes <adr-id>]` — record a design decision as a numbered ADR in
+  `adr/`, linked to the books it impacts; can supersede an older ADR
 - `/fb-task` — create a new task/issue card in `tasks/issues/`
 - `/fb-triage` — process the task inbox: format, link to feature books, estimate effort, move to `tasks/decisions/`
 
 For deterministic workflows, run the matching script in `<plugin-root>/scripts/`. For the
-judgment-heavy `fb-spec-new`, `fb-product-map`, `fb-api-spec`, `fb-learn-pr`, `fb-task`, and `fb-triage` workflows, first read the corresponding
+judgment-heavy `fb-adr`, `fb-spec-new`, `fb-product-map`, `fb-api-spec`, `fb-learn-pr`, `fb-task`, and `fb-triage` workflows, first read the corresponding
 file under `<plugin-root>/commands/` completely and follow it. Treat `$ARGUMENTS` in those legacy
 command files as the user's natural-language input in Codex.
 
