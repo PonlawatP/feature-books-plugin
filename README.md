@@ -181,9 +181,10 @@ Log/`core_files`/`impacts` before finishing, rather than relying on it to rememb
 ## Multi-repository workspaces
 
 Run `/fb-workspace-init` at a workspace root whose immediate child directories are independent Git
-repositories. It creates `.feature-books-workspace/`, registers those repositories once, and builds
-an Obsidian dashboard over their repository-local `.feature-books/` vaults. The portal is derived
-metadata only: books, tasks, fences, lint, and impact analysis continue to belong to each repository.
+repositories. It creates `.feature-books-workspace/`, registers those repositories once, and becomes
+the single home of every repository's vault: content lives in `.feature-books-workspace/repos/<repo>/`
+and each repository's `.feature-books` is a symlink back to it. Books, tasks, fences, lint, and impact
+analysis still run per repository through that symlink.
 
 ```bash
 /fb-workspace-init /path/to/workspace
@@ -197,15 +198,15 @@ metadata only: books, tasks, fences, lint, and impact analysis continue to belon
 After initialization, sync and status read only repositories recorded in
 `.feature-books-workspace/workspace.json`; they do not rediscover the whole directory tree. Current
 work is kept in the gitignored `state.local.json`. Open `.feature-books-workspace/` as the Obsidian
-vault to browse its generated `_index.md` and namespaced `repos/<repo>/...` links. Edit the linked
-notes normally—the links point back to the owning repository vault.
+vault to browse its generated `_index.md` and the hosted `repos/<repo>/...` notes.
 
-By default the vault content stays in each repository and the portal only symlinks it. Run
-`/fb-workspace-migrate` to move that content into `.feature-books-workspace/repos/<repo>/` instead
-(use `--dry-run` to preview). Each repository's `.feature-books/` then becomes a symlink back to the
-hosted copy, so child repositories can keep `.feature-books/` gitignored while the workspace
-repository owns the vault content. Repository-local tools and the Obsidian dashboard resolve the
-hosted content identically; `sync`/`status`/`focus` keep working unchanged.
+`init`, `sync`, `status`, and `focus` all converge on the hosted layout. A repository that still has a
+real `.feature-books/` directory (or the pre-0.8 layout where `repos/<repo>` was a symlink into the
+repository) is moved into `repos/<repo>/` and relinked, and `/.feature-books` is added to that
+repository's `.git/info/exclude` so it never shows up in its `git status`. `/fb-init` run inside a
+registered repository creates the vault in the portal directly. If both places hold content, sync
+leaves it alone and warns; resolve it by hand, then run `/fb-workspace-migrate` (`--dry-run` previews
+the plan).
 
 Workspace init seeds graph colors by knowledge type (features, states, shared capabilities, APIs,
 specs, task stages, data dictionaries, research, POCs, and reports) and hides `_index` notes from

@@ -65,7 +65,32 @@ function writeIfAbsent(p, content, label) {
   return true;
 }
 
+// Inside a Feature Books workspace the portal owns vault content: create it at
+// .feature-books-workspace/repos/<repo>/ and point this repo's .feature-books at it.
+function hostInWorkspace() {
+  if (fs.lstatSync(vault, { throwIfNoEntry: false })) return;
+  for (let dir = path.dirname(target); ; dir = path.dirname(dir)) {
+    const config = path.join(dir, ".feature-books-workspace", "workspace.json");
+    if (fs.existsSync(config)) {
+      const repos = JSON.parse(fs.readFileSync(config, "utf8")).repositories || [];
+      const repo = repos.find((item) => item.enabled !== false && path.resolve(dir, item.path) === target);
+      if (!repo) {
+        console.log(`• ${target} is not registered in ${config}; creating a repo-local vault`);
+        return;
+      }
+      const hosted = path.join(dir, ".feature-books-workspace", "repos", repo.name);
+      ensureDir(hosted);
+      fs.symlinkSync(path.relative(target, hosted), vault, "dir");
+      console.log(`✓ hosting vault in workspace: ${path.relative(target, hosted)} (linked as .feature-books)`);
+      console.log("  run /fb-workspace-sync afterwards to refresh the workspace catalog");
+      return;
+    }
+    if (path.dirname(dir) === dir) return;
+  }
+}
+
 console.log(`Bootstrapping Feature Books at: ${target}\n`);
+hostInWorkspace();
 for (const d of ["features", "states", "shared", "apis"]) ensureDir(path.join(vault, d));
 console.log("✓ created folders features/ states/ shared/ apis/");
 ensureDir(path.join(vault, "specs"));

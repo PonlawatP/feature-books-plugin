@@ -1,6 +1,6 @@
 {
   "name": "feature-books",
-  "version": "0.7.0+codex.20261012171331",
+  "version": "0.8.0+codex.20261013061805",
   "description": "Knowledge graph of feature business logic and code fences, stored as an Obsidian vault in each project.",
   "author": {
     "name": "Ponlawat",

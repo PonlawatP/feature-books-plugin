@@ -18,3 +18,5 @@ resolve the vault through the symlink.
 - Conflicting layouts (content in both places, or a repo symlink pointing elsewhere) abort the run —
   resolve them manually first.
 - Use `--dry-run` to preview the plan without changing anything.
+- Since 0.8.0, `init`/`sync`/`status`/`focus` apply the same hosting automatically and only warn on
+  conflicts; use this command to preview the plan or to fail loudly on conflicts.

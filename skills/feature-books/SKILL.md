@@ -51,8 +51,10 @@ Before editing/refactoring any code related to a feature in this repo, follow th
 When a `.feature-books-workspace/workspace.json` exists above the working directory, read that
 manifest and `state.local.json` before searching. Treat `activeRepo`, `activeFeatures`, `activeTask`,
 and `relatedRepos` as the context entry point. Search only registered repositories implicated by
-that state or by the target file; do not sweep every repository. Repository-local `.feature-books/`
-notes remain authoritative, and all fence, lint, impact, and write operations run from the owning repo.
+that state or by the target file; do not sweep every repository. Vault content is hosted in
+`.feature-books-workspace/repos/<repo>/`; each repo's `.feature-books` is a symlink to it, so fence,
+lint, impact, and write operations still run from the owning repo through that path. Never replace
+that symlink with a real directory.
 
 1. **Find the relevant feature book**: search `.feature-books/` by feature name, or match the
    file path against each note's `core_files`.
@@ -257,6 +259,38 @@ judgment-heavy `fb-spec-new`, `fb-product-map`, `fb-api-spec`, `fb-learn-pr`, `f
 file under `<plugin-root>/commands/` completely and follow it. Treat `$ARGUMENTS` in those legacy
 command files as the user's natural-language input in Codex.
 
+## HTML pages: reuse the project's theme
+
+Any workflow or ad-hoc request that writes an HTML page for people (docs site pages, product-map
+viewer, spec renderings) must look like the pages that already exist. A new page that carries its own
+inline `<style>` with its own palette drifts from the old ones (this happened: new docs got their own
+`:root` colors, a dark mode and no nav while the old docs shared `docs/assets/style.css`).
+
+Before writing the first line of HTML:
+
+1. Look for the existing theme, in this order: a shared stylesheet next to existing pages
+   (`docs/assets/style.css` or similar), then a design-language doc (`product/design-language.md`),
+   then the project's `CLAUDE.md` UI rules. List the existing `*.html` pages and open one as the
+   reference for structure (site header/nav, page wrapper, section/card classes, footer).
+2. If a shared stylesheet exists: `<link>` it, reuse its classes and tokens, copy the reference page's
+   header/nav/footer, and add the new page to the nav and index of the older pages. Put only
+   page-specific rules in a small `<style>`, written against the shared tokens (`var(--...)`), never
+   raw hex values, a second `:root` palette, or a dark mode the project does not have.
+3. Reuse components, not just colors. Match how the old pages express the same kind of data: tables
+   in the shared table wrapper/class, status as the shared badge/pill, remarks as the shared callout,
+   code as the shared code block, summaries as the shared card grid. Do not invent `.chip`, `.note`,
+   `.scroll` or a plain unstyled `<table>` when the stylesheet already has an equivalent.
+4. Diagrams: inline SVG, drawn with the `diagram-design` skill (flowchart / architecture / state
+   machine / sequence ...), emitted as a `<figure class="diagram">` fragment that uses the project's
+   existing diagram classes (look for `dg-node`, `dg-edge`, `dg-label`, `dg-mask`, `dg-accent` in the
+   shared stylesheet and copy the markup of one existing SVG: `<title>`/`<desc>`, marker ids, label
+   masks, legend, figcaption). Do not paste diagram-design's standalone page, its own palette or
+   fonts, and never Mermaid/CDN-rendered diagrams (`<pre class="mermaid">`): a Mermaid diagram
+   cannot match the hand-laid SVGs on the older pages. Redraw Mermaid sources, do not embed them.
+5. Only when the project has no shared theme, fall back to the plugin template's palette, and say so.
+6. Verify: open the new page next to an old one in a browser (same header, colors, fonts, card,
+   table, badge and diagram look) before reporting done.
+
 ## Helper scripts (run via node)
 All commands above run these scripts under the hood; you can also call them directly:
 - `node "<plugin-root>/scripts/graph-lint.mjs"` — check bidirectional relations + links to non-existent ids
@@ -268,7 +302,7 @@ All commands above run these scripts under the hood; you can also call them dire
 - `node "<plugin-root>/scripts/fb-api-spec.mjs" <init|check|upsert> ...` — deterministic half of `/fb-api-spec` (profile + idempotent Yaak upsert); the workflow is judgment-heavy, read `commands/fb-api-spec.md` first
 - `node "<plugin-root>/scripts/fb-fix.mjs"` — force-restore Obsidian graph colors/appearance and re-stamp the vault version
 - `node "<plugin-root>/scripts/fb-version-check.mjs" [check]` — compare the vault's stamped version against the installed plugin
-- `node "<plugin-root>/scripts/fb-workspace.mjs" <init|fix|sync|status|focus|clear-focus>` — manage a multi-repo portal while preserving repo-local source-of-truth vaults
+- `node "<plugin-root>/scripts/fb-workspace.mjs" <init|fix|sync|status|focus|clear-focus|migrate>` — manage a multi-repo portal that hosts every repo's vault (repos symlink back)
 - `node "<plugin-root>/scripts/fb-learn-pr.mjs" context|record ...` — resolve PR-learning context
   and persist the idempotency/provenance checkpoint; fetching and knowledge judgment remain AI work
 - `node "<plugin-root>/scripts/fb-tasks-list.mjs" [--inbox] [--json]` — list task/issue cards

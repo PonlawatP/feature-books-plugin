@@ -223,23 +223,59 @@ function realpathOrNull(entry) {
   try { return fs.realpathSync(entry); } catch { return null; }
 }
 
-// Make the portal entry (repos/<repo>) reflect the vault without ever destroying content.
-// A hosted vault (content physically inside repos/<repo>) or an already-correct symlink both
-// resolve to the same real path as the vault and are left untouched. Only symlinks, empty
-// directories, or missing entries are replaced.
-function safeLink(target, link) {
-  fs.mkdirSync(path.dirname(link), { recursive: true });
-  const type = lstatType(link);
-  if (type === "dir") {
-    if (realpathOrNull(link) === realpathOrNull(target)) return;
-    if (fs.readdirSync(link).length === 0) fs.rmdirSync(link);
-    else fail(`Refusing to replace non-empty portal entry that is not the vault: ${link}`);
-  } else if (type === "link") {
-    fs.unlinkSync(link);
-  } else if (type === "file") {
-    fail(`Refusing to replace non-symlink portal entry: ${link}`);
+// Keep the repo-side vault symlink out of the child repo's `git status` without editing its
+// committed .gitignore. Skipped for worktrees/submodules (.git is a file).
+function excludeVault(repoRoot, vault) {
+  const info = path.join(repoRoot, ".git", "info");
+  if (!fs.existsSync(path.join(repoRoot, ".git")) || !fs.statSync(path.join(repoRoot, ".git")).isDirectory()) return;
+  const pattern = `/${path.relative(repoRoot, vault).replace(/\\/g, "/")}`;
+  const exclude = path.join(info, "exclude");
+  const current = fs.existsSync(exclude) ? fs.readFileSync(exclude, "utf8") : "";
+  if (current.split(/\r?\n/).includes(pattern)) return;
+  fs.mkdirSync(info, { recursive: true });
+  fs.appendFileSync(exclude, `${current && !current.endsWith("\n") ? "\n" : ""}${pattern}\n`);
+}
+
+// The workspace portal is the single home of vault content: repos/<repo>/ holds the real files and
+// <repo>/.feature-books is a symlink back to it. Plan how to reach that layout for one repo without
+// ever destroying content; `apply` is null when nothing needs to change or a human must resolve it.
+function planHosting(root, paths, repo) {
+  const { vault } = repoLocation(root, repo);
+  const hosted = path.join(paths.repos, repo.name);
+  const vaultType = lstatType(vault);
+  const hostedType = lstatType(hosted);
+  const linkBack = () => fs.symlinkSync(path.relative(path.dirname(vault), hosted), vault, "dir");
+  const entry = { repo: repo.name, state: "none", action: "no vault", apply: null };
+
+  if (hostedType === "dir") {
+    if (vaultType === "link" && realpathOrNull(vault) === realpathOrNull(hosted)) {
+      Object.assign(entry, { state: "hosted", action: "already hosted" });
+    } else if (vaultType === "dir") {
+      Object.assign(entry, { state: "conflict", action: "content in both repo vault and portal entry" });
+    } else if (vaultType === "link") {
+      Object.assign(entry, { state: "conflict", action: `repo vault symlink points to ${realpathOrNull(vault) || "<missing>"}` });
+    } else {
+      Object.assign(entry, { state: "hosted", action: "hosted; repo symlink missing", apply: linkBack });
+    }
+  } else if (hostedType === "file") {
+    Object.assign(entry, { state: "conflict", action: `portal entry is a file: ${hosted}` });
+  } else if (vaultType === "dir") {
+    Object.assign(entry, {
+      state: "legacy",
+      action: "move vault content into portal and relink the repo",
+      apply: () => {
+        fs.mkdirSync(paths.repos, { recursive: true });
+        if (hostedType === "link") fs.unlinkSync(hosted);
+        fs.renameSync(vault, hosted);
+        linkBack();
+      },
+    });
+  } else if (vaultType === "link") {
+    Object.assign(entry, { state: "unknown", action: `repo vault symlink points to ${realpathOrNull(vault) || "<missing>"}` });
+  } else if (hostedType === "link") {
+    Object.assign(entry, { action: "no vault; removing stale portal symlink", apply: () => fs.unlinkSync(hosted) });
   }
-  fs.symlinkSync(path.relative(path.dirname(link), target), link, "dir");
+  return entry;
 }
 
 function renderDashboard(catalog, state) {
@@ -272,6 +308,7 @@ function syncWorkspace(workspace) {
   fs.mkdirSync(paths.repos, { recursive: true });
   const repositories = [];
   const books = [];
+  const hostingWarnings = [];
   const activeRepoNames = new Set(config.repositories.filter((item) => item.enabled !== false).map((item) => item.name));
   for (const name of fs.readdirSync(paths.repos)) {
     if (activeRepoNames.has(name)) continue;
@@ -279,18 +316,19 @@ function syncWorkspace(workspace) {
     if (fs.lstatSync(entry).isSymbolicLink()) fs.unlinkSync(entry);
   }
   for (const repo of config.repositories.filter((item) => item.enabled !== false)) {
-    const { vault } = repoLocation(root, repo);
+    const hosting = planHosting(root, paths, repo);
+    if (hosting.state === "conflict" || hosting.state === "unknown") hostingWarnings.push(`${repo.name}: ${hosting.action} — resolve manually, then run fb-workspace migrate`);
+    else if (hosting.apply) hosting.apply();
+    const { repoRoot, vault } = repoLocation(root, repo);
+    if (lstatType(vault) === "link") excludeVault(repoRoot, vault);
     const vaultPresent = fs.existsSync(vault) && fs.statSync(vault).isDirectory();
     const repoBooks = vaultPresent ? readBooks(vault, repo.name) : [];
     const tasks = vaultPresent ? countTasks(vault) : Object.fromEntries(TASK_FOLDERS.map((stage) => [stage, 0]));
     repositories.push({ name: repo.name, path: repo.path, vault: repo.vault, vaultPresent, bookCount: repoBooks.length, tasks });
     books.push(...repoBooks);
-    const link = path.join(paths.repos, repo.name);
-    if (vaultPresent) safeLink(vault, link);
-    else if (fs.existsSync(link) && fs.lstatSync(link).isSymbolicLink()) fs.unlinkSync(link);
   }
   const catalog = { version: 2, generatedAt: new Date().toISOString(), repositories, books, capabilities: buildCapabilities(books) };
-  catalog.warnings = validateWorkspaceReferences(catalog);
+  catalog.warnings = [...hostingWarnings, ...validateWorkspaceReferences(catalog)];
   writeJson(paths.catalog, catalog);
   fs.writeFileSync(paths.index, renderDashboard(catalog, readJson(paths.state)));
   return catalog;
@@ -408,46 +446,7 @@ function focus(start, args) {
 function migrate(start, dryRun = false) {
   const workspace = loadWorkspace(start);
   const { root, paths, config } = workspace;
-  const rows = [];
-  for (const repo of config.repositories.filter((item) => item.enabled !== false)) {
-    const { repoRoot, vault } = repoLocation(root, repo);
-    const hosted = path.join(paths.repos, repo.name);
-    const vaultType = lstatType(vault);
-    const hostedType = lstatType(hosted);
-    const entry = { repo: repo.name, state: "none", action: "", apply: null };
-
-    if (hostedType === "dir") {
-      if (vaultType === "link" && realpathOrNull(vault) === realpathOrNull(hosted)) {
-        entry.state = "hosted";
-        entry.action = "already hosted";
-      } else if (vaultType === "dir") {
-        entry.state = "conflict";
-        entry.action = "content in both repo vault and portal entry";
-      } else if (vaultType === "link") {
-        entry.state = "conflict";
-        entry.action = `repo vault symlink points to ${realpathOrNull(vault) || "<missing>"}`;
-      } else {
-        entry.state = "hosted";
-        entry.action = "hosted; repo symlink missing";
-        entry.apply = () => fs.symlinkSync(path.relative(repoRoot, hosted), vault, "dir");
-      }
-    } else if (vaultType === "dir") {
-      entry.state = "legacy";
-      entry.action = "move vault content into portal and relink the repo";
-      entry.apply = () => {
-        if (hostedType === "link") fs.unlinkSync(hosted);
-        fs.renameSync(vault, hosted);
-        fs.symlinkSync(path.relative(repoRoot, hosted), vault, "dir");
-      };
-    } else if (vaultType === "link") {
-      entry.state = "unknown";
-      entry.action = `repo vault symlink points to ${realpathOrNull(vault) || "<missing>"}`;
-    } else {
-      entry.state = "none";
-      entry.action = "no vault";
-    }
-    rows.push(entry);
-  }
+  const rows = config.repositories.filter((item) => item.enabled !== false).map((repo) => planHosting(root, paths, repo));
 
   const conflicts = rows.filter((row) => row.state === "conflict");
   if (conflicts.length > 0 && !dryRun) {

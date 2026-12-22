@@ -71,6 +71,9 @@ Steps:
    (one `<h2 id="sN">` + nav entry per section, light `.svg` in `<figure><img>` - the script swaps
    to `.dark.svg` and adds the lightbox). Convert wikilinks to `<span class="book">` text and Obsidian
    embeds to `<figure>`. Replace every `{{PLACEHOLDER}}`; none may remain.
+   **Theme comes from the project, not the template.** Before rendering, follow "HTML pages: reuse
+   the project's theme" in the `feature-books` skill. The template's built-in palette and dark mode
+   are only the fallback for a project with no shared stylesheet or design language.
 
 6. **Prototypes.** Pick the options worth seeing (quick wins + the top big bets, usually 5-8).
    Take screenshots of the live app first (a browser/e2e skill if one is available) and copy its
